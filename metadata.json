@@ -1,0 +1,6 @@
+{
+  "name": "ResumeMatch AI",
+  "description": "AI-powered resume optimization, transferable skills mapping, candidate-verified additional skills discovery, and professional CV & LaTeX generator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
