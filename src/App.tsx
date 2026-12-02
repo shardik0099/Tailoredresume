@@ -52,9 +52,43 @@ export default function App() {
   // Cache key for initial analysis to avoid repeated AI calls for identical resume + JD
   const lastInitialCacheKeyRef = useRef<string | null>(null);
 
+  async function parseJsonResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
+    const rawText = await response.text();
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+    } catch {
+      if (response.status === 404) {
+        throw new Error(
+          'Backend API endpoint not found (404). Make sure the /api serverless functions are deployed and active on your host.'
+        );
+      }
+      const snippet = rawText.replace(/\s+/g, ' ').trim().slice(0, 120);
+      throw new Error(
+        `Unexpected server response (HTTP ${response.status})${snippet ? `: ${snippet}` : '.'}`
+      );
+    }
+
+    if (!response.ok) {
+      const serverErr =
+        parsed && typeof parsed.error === 'string' ? parsed.error : fallbackMessage;
+      throw new Error(serverErr);
+    }
+
+    return parsed as T;
+  }
+
   useEffect(() => {
     fetch('/api/provider/status')
-      .then((res) => (res.ok ? res.json() : null))
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const text = await res.text();
+        try {
+          return JSON.parse(text) as ProviderStatusInfo;
+        } catch {
+          return null;
+        }
+      })
       .then((status: ProviderStatusInfo | null) => {
         if (status) {
           setProviderStatus(status);
@@ -134,10 +168,8 @@ export default function App() {
         }),
       });
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Initial match analysis failed.');
-      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = await parseJsonResponse<any>(response, 'Initial match analysis failed.');
 
       const nextPayload: ResumeMatchFullPayload = {
         parsed_resume: data.parsed_resume,
@@ -310,10 +342,8 @@ export default function App() {
         }),
       });
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Additive CV enhancement failed.');
-      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = await parseJsonResponse<any>(response, 'Additive CV enhancement failed.');
 
       setPayload({
         ...payload,
